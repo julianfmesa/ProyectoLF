@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Validador JSON / XML · Autómata de Pila Ponderado</title>
+<style>
+:root{
+  --bg:#f3f4fb;--bg2:#e9ebf7;--fg:#1e1b3a;--mut:#6b6f8d;--card:#ffffff;--bd:#dfe2f2;--shadow:0 6px 24px rgba(79,70,229,.08);
+  --ok:#16a34a;--okbg:#dcfce7;--ko:#e11d48;--kobg:#ffe4e6;--warn:#d97706;--warnbg:#fef3c7;--lim:#7c3aed;--limbg:#ede9fe;
+  --code:#faf9ff;--grid:#e4e7f5;
+}
+:root[data-theme="dark"]{
+  --bg:#0e0d1f;--bg2:#15142b;--fg:#eceafc;--mut:#9a98c0;--card:#18172f;--bd:#2c2a52;--shadow:0 6px 28px rgba(0,0,0,.45);
+  --ok:#4ade80;--okbg:#0f2e1c;--ko:#fb7185;--kobg:#3a1220;--warn:#fbbf24;--warnbg:#3a2a0b;--lim:#a78bfa;--limbg:#241c4a;
+  --code:#110f26;--grid:#25234a;
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e0d1f;--bg2:#15142b;--fg:#eceafc;--mut:#9a98c0;--card:#18172f;--bd:#2c2a52;--shadow:0 6px 28px rgba(0,0,0,.45);
+    --ok:#4ade80;--okbg:#0f2e1c;--ko:#fb7185;--kobg:#3a1220;--warn:#fbbf24;--warnbg:#3a2a0b;--lim:#a78bfa;--limbg:#241c4a;
+    --code:#110f26;--grid:#25234a;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:14px/1.5 Inter,system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);
+  background-image:radial-gradient(900px 400px at 10% -5%,rgba(99,102,241,.14),transparent),radial-gradient(800px 380px at 95% 0%,rgba(236,72,153,.10),transparent);background-attachment:fixed}
+header{background:linear-gradient(115deg,#4f46e5 0%,#7c3aed 45%,#db2777 100%);color:#fff;padding:22px 28px 18px;position:relative;overflow:hidden}
+header::after{content:"";position:absolute;right:-60px;top:-80px;width:260px;height:260px;border-radius:50%;background:rgba(255,255,255,.10)}
+header::before{content:"";position:absolute;right:140px;bottom:-110px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.07)}
+.hrow{display:flex;align-items:center;gap:16px;position:relative;z-index:1;max-width:1400px;margin:0 auto}
+.logo{width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:26px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+h1{font-size:22px;margin:0;font-weight:800;letter-spacing:-.01em}
+.sub{opacity:.9;font-size:13px}
+.spacer{flex:1}
+.tbtn{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:7px 14px;cursor:pointer;font:inherit;font-weight:600}
+.tbtn:hover{background:rgba(255,255,255,.3);transform:none;box-shadow:none;border-color:rgba(255,255,255,.6)}
+.flow{display:flex;gap:8px;flex-wrap:wrap;max-width:1400px;margin:14px auto 0;position:relative;z-index:1}
+.step{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600}
+.step i{font-style:normal;opacity:.7;margin:0 2px}
+main{max-width:1400px;margin:0 auto;padding:20px 24px 40px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:980px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px 18px 18px;box-shadow:var(--shadow);position:relative;overflow:hidden;min-width:0}
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--a1,#6366f1),var(--a2,#8b5cf6))}
+.card.schema{--a1:#6366f1;--a2:#8b5cf6}.card.payload{--a1:#06b6d4;--a2:#6366f1}.card.result{--a1:#10b981;--a2:#06b6d4}
+.card.auto{--a1:#ec4899;--a2:#8b5cf6}.card.suite{--a1:#f59e0b;--a2:#ec4899}
+.full{grid-column:1/-1}
+.k-diferida{background:#fde68a33;color:#b45309}
+.dbb{font-size:12px;padding:6px 12px;border-radius:999px;border:1px solid var(--bd);margin-right:10px;white-space:nowrap}.dbb.mongo{border-color:#10b981;color:#10b981}.dbb.file{border-color:#f59e0b;color:#f59e0b}
+.lang{display:inline-flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin-left:auto}.lang button{border:0;border-radius:0;padding:5px 12px;font-size:12px}.lang button.on{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff}.lang button:hover{transform:none;box-shadow:none}
+h2{font-size:15px;margin:2px 0 12px;font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h2 .ic{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-size:15px;background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff}
+h2 small{font-weight:500;color:var(--mut);font-size:12px}
+textarea{width:100%;height:230px;resize:vertical;font:12.5px/1.5 ui-monospace,"Cascadia Code",Consolas,monospace;background:var(--code);color:var(--fg);border:1px solid var(--bd);border-radius:12px;padding:12px;outline:none;tab-size:2}
+textarea:focus{border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.18)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0;align-items:center}
+button,select,input{font:inherit}
+button{border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:10px;padding:7px 13px;cursor:pointer;font-weight:600;transition:.15s;display:inline-flex;align-items:center;gap:6px}
+button:hover{transform:translateY(-1px);border-color:#6366f1;box-shadow:0 4px 12px rgba(99,102,241,.18)}
+button:active{transform:none}
+button.p{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border-color:transparent}
+button.g{background:linear-gradient(135deg,#10b981,#06b6d4);color:#fff;border-color:transparent}
+button.o{background:linear-gradient(135deg,#f59e0b,#ec4899);color:#fff;border-color:transparent}
+button.sm{padding:4px 10px;font-size:12px;border-radius:8px}
+select,input[type=number]{border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:10px;padding:7px 10px}
+label.chk{display:inline-flex;gap:6px;align-items:center;color:var(--mut);font-weight:500;cursor:pointer}
+progress{width:100%;height:10px;border-radius:99px;overflow:hidden;border:0;background:var(--bg2);margin-top:12px;appearance:none;-webkit-appearance:none}
+progress::-webkit-progress-bar{background:var(--bg2)}
+progress::-webkit-progress-value{background:linear-gradient(90deg,#06b6d4,#6366f1,#ec4899);border-radius:99px;transition:width .15s}
+progress::-moz-progress-bar{background:linear-gradient(90deg,#06b6d4,#6366f1,#ec4899)}
+.live{display:flex;justify-content:space-between;gap:10px;align-items:flex-end;margin-top:6px;font-size:12px;color:var(--mut)}
+.stackviz{display:flex;gap:2px;align-items:flex-end;height:26px;min-width:40px}
+.stackviz b{display:block;width:5px;border-radius:2px;background:linear-gradient(180deg,#ec4899,#6366f1)}
+.empty{color:var(--mut);padding:26px 8px;text-align:center}
+.empty .big{font-size:34px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;font-weight:700;font-size:12px}
+.b-valid{background:var(--okbg);color:var(--ok)}.b-invalid{background:var(--kobg);color:var(--ko)}
+.b-malformed{background:var(--warnbg);color:var(--warn)}.b-limit{background:var(--limbg);color:var(--lim)}
+.b-schema-error{background:var(--kobg);color:var(--ko)}
+.verdict{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;margin-bottom:12px}
+.verdict .ico{font-size:30px;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.5)}
+.verdict h3{margin:0;font-size:20px;letter-spacing:.02em}
+.verdict p{margin:0;font-size:12.5px;opacity:.9}
+.v-valid{background:var(--okbg);color:var(--ok)}.v-invalid{background:var(--kobg);color:var(--ko)}
+.v-malformed{background:var(--warnbg);color:var(--warn)}.v-limit{background:var(--limbg);color:var(--lim)}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.m{border:1px solid var(--bd);border-radius:12px;padding:9px 12px;background:var(--code)}
+.m span{display:block;font-size:11px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.m b{font-size:18px}.m small{color:var(--mut);font-weight:500}
+.cmp{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;background:var(--code)}
+.cmp h4{margin:0 0 6px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.bar{display:grid;grid-template-columns:44px 1fr 96px;gap:8px;align-items:center;margin:4px 0;font-size:12px}
+.bar i{display:block;height:12px;border-radius:99px;min-width:3px;transition:width .4s}
+.bar .pda{background:linear-gradient(90deg,#6366f1,#8b5cf6)}.bar .dom{background:linear-gradient(90deg,#f59e0b,#ec4899)}
+.bar em{font-style:normal;text-align:right;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);text-align:left;padding:7px 9px;border-bottom:2px solid var(--bd)}
+td{padding:7px 9px;border-bottom:1px solid var(--bd);vertical-align:top}
+tbody tr:hover td{background:var(--code)}
+.tw{overflow-x:auto;border:1px solid var(--bd);border-radius:12px}
+.tw table{margin:0}.tw tr:last-child td{border-bottom:0}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.k{display:inline-block;padding:1px 8px;border-radius:6px;font-weight:700;font-size:11px;font-family:ui-monospace,Consolas,monospace}
+.k-type{background:#fee2e2;color:#b91c1c}.k-required{background:#ffedd5;color:#c2410c}.k-enum,.k-const{background:#ede9fe;color:#6d28d9}
+.k-additional{background:#fce7f3;color:#be185d}.k-range,.k-length,.k-count{background:#dbeafe;color:#1d4ed8}.k-never{background:#e2e8f0;color:#334155}
+.alert{border-radius:12px;padding:9px 13px;margin:8px 0;font-size:13px}
+.alert.ko{background:var(--kobg);color:var(--ko)}.alert.warn{background:var(--warnbg);color:var(--warn)}
+.tabs{display:inline-flex;background:var(--bg2);padding:4px;border-radius:12px;gap:4px}
+.tabs button{border:0;background:transparent;box-shadow:none;border-radius:9px}
+.tabs button.on{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff}
+.tabs button:hover{transform:none;box-shadow:none}
+.gtool{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.graph{position:relative;border:1px solid var(--bd);border-radius:14px;overflow:hidden;background:var(--code);
+  background-image:radial-gradient(var(--grid) 1px,transparent 1px);background-size:22px 22px}
+.graph svg{display:block;width:100%;height:520px;cursor:grab;touch-action:none;user-select:none}
+.graph svg.pan{cursor:grabbing}
+.node{cursor:move}.node:hover .body{filter:drop-shadow(0 4px 8px rgba(99,102,241,.5))}
+.edge:hover path.line{stroke-width:3.6}
+.hint{position:absolute;left:12px;bottom:8px;font-size:11px;color:var(--mut);pointer-events:none;max-width:90%}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:12px;color:var(--mut);align-items:center}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.chip{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--bd);background:var(--card)}
+.cls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:12px}
+.cl{border-radius:12px;padding:9px 12px;border:1px solid var(--bd)}
+.cl h5{margin:0 0 5px;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.cl.A{background:rgba(99,102,241,.10);border-color:#a5b4fc}.cl.A h5{color:#6366f1}
+.cl.B{background:rgba(245,158,11,.10);border-color:#fcd34d}.cl.B h5{color:#d97706}
+.cl.C{background:rgba(225,29,72,.08);border-color:#fda4af}.cl.C h5{color:#e11d48}
+.cl code{display:inline-block;margin:2px 3px 2px 0;padding:1px 7px;border-radius:6px;background:var(--card);border:1px solid var(--bd);font-size:12px}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.35);opacity:0;transform:translateY(12px);transition:.25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1;transform:none}
+footer{text-align:center;color:var(--mut);font-size:12px;padding:0 0 26px}
+
+/* Rediseño: paleta sobria de dos colores (azul marino + teal); neutrales para base */
+:root{
+ --bg:#f5f7f9;--bg2:#e9eef2;--fg:#172b3a;--mut:#667783;--card:#ffffff;--bd:#d7e0e6;--shadow:0 3px 14px rgba(23,43,58,.06);
+ --ok:#267c8a;--okbg:#e6f1f3;--ko:#172b3a;--kobg:#e8edf1;--warn:#267c8a;--warnbg:#e6f1f3;--lim:#172b3a;--limbg:#e8edf1;
+ --code:#f8fafb;--grid:#dbe4e9;
+}
+:root[data-theme="dark"]{--bg:#101e29;--bg2:#1a2d3a;--fg:#e7edf1;--mut:#a6b6c1;--card:#172b3a;--bd:#2b4352;--shadow:0 3px 14px rgba(0,0,0,.25);--ok:#6bb6c2;--okbg:#203b47;--ko:#d5e0e6;--kobg:#2b4352;--warn:#6bb6c2;--warnbg:#203b47;--lim:#d5e0e6;--limbg:#2b4352;--code:#122431;--grid:#28404d}
+body{background-image:none;background-attachment:initial}
+header{background:#172b3a;color:#fff;padding:20px 28px 16px}
+header::before,header::after{display:none}
+.logo{background:#267c8a;border-radius:10px;box-shadow:none}
+.flow{gap:7px}.step{background:transparent;border:1px solid #54717f;border-radius:7px;padding:5px 10px}
+.card{border-radius:12px;box-shadow:var(--shadow)}.card::before{height:3px;background:#267c8a}
+.card.schema,.card.payload,.card.result,.card.auto,.card.suite{--a1:#267c8a;--a2:#267c8a}
+h2 .ic{background:#267c8a;border-radius:7px}
+textarea{border-radius:8px}textarea:focus{border-color:#267c8a;box-shadow:0 0 0 2px rgba(38,124,138,.15)}
+button{border-radius:8px;transition:background .15s,border-color .15s;box-shadow:none}
+button:hover{transform:none;border-color:#267c8a;box-shadow:none}
+button.p,button.g,button.o{background:#267c8a;color:#fff;border-color:#267c8a}
+button.p:hover,button.g:hover,button.o:hover{background:#172b3a;border-color:#172b3a}
+.tbtn{background:#267c8a;border:1px solid #267c8a;border-radius:8px}
+progress::-webkit-progress-value,progress::-moz-progress-bar{background:#267c8a}
+.stackviz b{background:#267c8a}
+.bar .pda,.bar .dom{background:#267c8a}
+.tabs button.on{background:#267c8a;color:white}
+.graph{background-image:none;border-radius:10px}
+.node:hover .body{filter:drop-shadow(0 2px 4px rgba(38,124,138,.25))}
+.cl.A,.cl.B,.cl.C{background:#e6f1f3;border-color:#b9d4da}.cl.A h5,.cl.B h5,.cl.C h5{color:#267c8a}
+.alert.ko,.alert.warn{background:#e6f1f3;color:#172b3a}
+.badge,.chip{border-radius:7px}
+footer{padding-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div class="logo"></div>
+    <div>
+      <h1>Validador JSON / XML · Autómata de Pila Ponderado</h1>
+      <div class="sub">Compila el esquema a un DPDA y valida los bytes en una sola pasada, sin construir AST</div>
+    </div>
+    <div class="spacer"></div>
+    <span class="dbb" id="dbBadge" title="">Base de datos: …</span>
+    <button class="tbtn" id="themeBtn" title="Cambiar tema"> Tema</button>
+  </div>
+  <div class="flow">
+    <span class="step"> Esquema</span><span class="step"><i>→</i>  Compilar</span>
+    <span class="step"><i>→</i>  DPDA ponderado (Σ, Γ, δ, w)</span><span class="step"><i>→</i>  Validar bytes</span>
+    <span class="step"><i>→</i>  Métricas vs DOM</span>
+  </div>
+</header>
+
+<main>
+  <section class="card schema">
+    <h2><span class="ic"></span>Esquema <small id="schlbl">JSON Schema (Draft 2020-12)</small><span class="lang"><button id="lJ" class="on" onclick="setLang('json')">JSON</button><button id="lX" onclick="setLang('xml')">XML</button></span></h2>
+    <textarea id="schema" spellcheck="false"></textarea>
+    <div class="row">
+      <select id="cases"></select>
+      <button onclick="loadCase()"> Cargar caso</button>
+      <button onclick="fmt('schema')"> Formatear</button>
+      <button class="p" onclick="compile()"> Compilar</button>
+      <button class="o" onclick="downloadCode()">⬇ Generar C + Rust</button>
+    </div>
+  </section>
+
+  <section class="card payload">
+    <h2><span class="ic"></span>Payload <small id="pllbl">documento JSON a validar</small></h2>
+    <textarea id="payload" spellcheck="false"></textarea>
+    <div class="row">
+      <button class="g" onclick="validate()"> Validar (REST + DOM)</button>
+      <button class="p" onclick="live()"> Validar en vivo (WebSocket)</button>
+      <button class="p" onclick="trace()" title="Muestra cada transición del autómata de pila: estado, token, pila, regla y peso">Traza paso a paso</button>
+      <label class="chk">profundidad máx <input id="md" type="number" value="64" min="1" style="width:74px"></label>
+      <label class="chk"><input id="ff" type="checkbox"> fallo temprano</label>
+    </div>
+    <progress id="bar" value="0" max="1"></progress>
+    <div class="live"><span id="liveinfo">Listo para validar en streaming.</span><div class="stackviz" id="stack" title="Profundidad de la pila"></div></div>
+  </section>
+
+  <section class="card result full">
+    <h2><span class="ic"></span>Resultado y métricas</h2>
+    <div id="res"><div class="empty"><div class="big"></div>Pulsa <b>Validar</b> para ver el veredicto, el peso w y la comparación contra el DOM.</div></div>
+  </section>
+
+  <section class="card trace full" id="traceCard" style="display:none">
+    <h2><span class="ic"></span>Traza del autómata de pila <small id="trlbl">Fase 4 · mismas reglas δ del informe</small></h2>
+    <div id="tr"></div>
+  </section>
+
+  <section class="card auto full">
+    <h2><span class="ic"></span>Autómata <small>arrastra los estados · rueda = zoom · fondo = mover</small></h2>
+    <div class="gtool">
+      <div class="tabs"><button id="tab0" class="on" onclick="setView(0)">Nodos del esquema</button><button id="tab1" onclick="setView(1)">Control del DPDA</button></div>
+      <button class="sm" onclick="zoom(0.8)"></button><button class="sm" onclick="zoom(1.25)"></button>
+      <button class="sm" onclick="relayout()"> Reordenar</button>
+      <button class="sm" onclick="fit()"> Ajustar</button>
+      <button class="sm" onclick="exportSVG()"> Descargar SVG</button>
+    </div>
+    <div class="graph"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg><div class="hint" id="ghint"></div></div>
+    <div class="legend" id="legend"></div>
+    <div id="cls"></div>
+  </section>
+
+  <section class="card suite full">
+    <h2><span class="ic"></span>Suite de casos de prueba <small>almacenados en NoSQL</small></h2>
+    <div class="row" style="margin-top:0"><button class="o" onclick="runAll()">▶ Ejecutar todos</button><button onclick="saveCase()"> Guardar caso actual</button><span id="sumchip"></span></div>
+    <div id="suite" style="margin-top:12px"></div>
+  </section>
+</main>
+<footer>Lenguajes Formales y Autómatas · UPTC Sogamoso · DPDA ponderado sobre el semianillo tropical (min, +)</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=i=>document.getElementById(i);let CASES=[];let LANG='json';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.detail||'error');return j});
+const sch=()=>{if(LANG==='xml')return $('schema').value;try{return JSON.parse($('schema').value)}catch(e){throw new Error('El esquema no es JSON válido: '+e.message)}};
+function setLang(l,keep){LANG=l;$('lJ').classList.toggle('on',l==='json');$('lX').classList.toggle('on',l==='xml');$('schlbl').textContent=l==='xml'?'XSD (subconjunto: sequence, choice, simpleType, attribute)':'JSON Schema (Draft 2020-12)';$('pllbl').textContent=l==='xml'?'documento XML a validar':'documento JSON a validar';legend();if(!keep){const i=CASES.findIndex(c=>(c.lang||'json')===l);if(i>=0){$('cases').value=i;loadCase();compile()}}else if(G.mode===1)relayout()}
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2600)}
+const show=e=>{$('res').innerHTML='<div class="alert ko"> '+esc(e.message||e)+'</div>'};
+function fmt(id){if(LANG==='xml')return toast('Formatear solo aplica a JSON');try{$(id).value=JSON.stringify(JSON.parse($(id).value),null,2)}catch(e){show('No se pudo formatear: '+e.message)}}
+
+/* ---------- tema ---------- */
+function isDark(){const t=document.documentElement.getAttribute('data-theme');return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches}
+$('themeBtn').onclick=()=>{document.documentElement.setAttribute('data-theme',isDark()?'light':'dark');renderGraph()};
+
+/* ---------- casos ---------- */
+async function health(){try{const h=await (await fetch('/api/health')).json();const b=$('dbBadge');b.className='dbb '+(h.storage==='mongodb'?'mongo':'file');b.textContent=(h.storage==='mongodb'?'● MongoDB Atlas':'● Archivo local')+' · '+h.cases+' casos';b.title=h.storage_detail}catch(e){}}
+async function init(){health();CASES=await (await fetch('/api/cases')).json();$('cases').innerHTML=CASES.map((c,i)=>`<option value="${i}">${(c.lang||'json').toUpperCase()} · [${esc(c.category)}] ${esc(c.name)}</option>`).join('');loadCase()}
+function loadCase(){const c=CASES[$('cases').value];const l=c.lang||'json';$('schema').value=l==='xml'?c.schema:JSON.stringify(c.schema,null,2);$('payload').value=c.payload;if(l!==LANG)setLang(l,true)}
+async function downloadCode(){if(LANG==='xml')return show('La generación de código C/Rust está disponible solo para JSON Schema.');try{const r=await fetch('/api/codegen',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({schema:sch()})});if(!r.ok){const e=await r.json();throw new Error(e.detail||'No se pudo generar código')}
+const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pda_codigo_generado.zip';a.click();URL.revokeObjectURL(url);toast(' Código C y Rust generado (ZIP descargado)')}catch(e){show(e)}}
+
+/* =====================================================
+   GRAFO ESTILO JFLAP
+   ===================================================== */
+const TC={object:'#6366f1',array:'#a855f7',string:'#267c8a',integer:'#267c8a',number:'#f97316',boolean:'#ec4899',null:'#64748b',any:'#0ea5e9',
+          obj:'#267c8a',arr:'#267c8a',root:'#267c8a'};
+const G={cur:{nodes:[],edges:[]},view:{x:0,y:0,w:600,h:300},auto:null,mode:0};
+const R=27;
+function pal(){const s=getComputedStyle(document.documentElement),g=n=>s.getPropertyValue(n).trim();return{card:g('--card'),fg:g('--fg'),code:g('--code')}}
+function nameSvg(n){const[m,s]=String(n).split('_');return s?`${esc(m)}<tspan dy="5" font-size="11">${esc(s)}</tspan>`:esc(m)}
+
+function buildSchemaGraph(a){
+  const byId={};
+  const nodes=a.nodes.map(n=>{const i=n.label.indexOf(':');const ty=i<0?'any':n.label.slice(i+1);const t0=ty.split('|')[0];
+    const o={id:n.id,name:'q_'+n.id,type:ty,color:TC[t0]||TC.any,x:0,y:0,rx:R,ry:R};byId[n.id]=o;return o});
+  const out={};a.edges.forEach(e=>{(out[e.from]=out[e.from]||[]).push(e.to)});
+  nodes.forEach(n=>{n.leaf=!(out[n.id]||[]).length});
+  if(nodes.length)nodes[0].root=true;
+  const lvl={},q=[];if(nodes.length){lvl[nodes[0].id]=0;q.push(nodes[0].id)}
+  while(q.length){const u=q.shift();(out[u]||[]).forEach(v=>{if(!(v in lvl)){lvl[v]=lvl[u]+1;q.push(v)}})}
+  nodes.forEach(n=>{if(!(n.id in lvl))lvl[n.id]=0});
+  const cols={};nodes.forEach(n=>{(cols[lvl[n.id]]=cols[lvl[n.id]]||[]).push(n)});
+  const maxc=Math.max(1,...Object.values(cols).map(c=>c.length));const H=Math.max(300,maxc*112+60);
+  Object.entries(cols).forEach(([l,ns])=>ns.forEach((n,i)=>{n.lvl=+l;n.x=110+(+l)*250;n.y=H/2+(i-(ns.length-1)/2)*112}));
+  return{nodes,edges:a.edges.map(e=>({from:byId[e.from],to:byId[e.to],label:e.label,color:byId[e.from].color}))}}
+
+function buildControlGraph(){
+  /* el mismo autómata de la Fase 4 del informe: 7 estados, pila con Z0, O y A, reglas 1-16 */
+  const N=(id,name,x,y,c,extra={})=>({id,name,x,y,color:c,rx:R,ry:R,type:'',...extra});
+  const nodes=[N('q0','q_0',150,300,TC.root,{root:true,type:'espera valor'}),N('q1','q_1',520,120,TC.obj,{type:'objeto abierto'}),
+    N('q2','q_2',1040,120,TC.obj,{type:'leyó clave'}),N('q4','q_4',1040,290,TC.obj,{type:'tras coma'}),
+    N('q3','q_3',680,470,TC.root,{type:'terminó valor'}),N('qf','q_f',1040,470,TC.root,{leaf:true,type:'fin'}),N('q5','q_5',150,620,TC.arr,{type:'arreglo abierto'})];
+  const m={};nodes.forEach(n=>m[n.id]=n);const E=(a,b,l,t)=>({from:m[a],to:m[b],label:l,color:m[a].color,t});
+  return{nodes,edges:[E('q0','q1','1: {, X / OX'),E('q0','q5','2: [, X / AX'),E('q0','q3','3: v, X / X'),
+    E('q1','q2','4: STR, O / O'),E('q1','q3','5: }, O / ε'),E('q2','q0','6: :, O / O'),
+    E('q3','q4','7: ,, O / O'),E('q3','q0','8: ,, A / A'),E('q3','q3','9: }, O / ε'),E('q3','q3','10: ], A / ε'),
+    E('q3','qf','11: ε, Z₀ / Z₀'),E('q4','q2','12: STR, O / O'),E('q5','q3','13: ], A / ε'),E('q5','q1','14: {, A / OA'),
+    E('q5','q5','15: [, A / AA'),E('q5','q3','16: v, A / A')]}}
+
+function buildControlGraphXML(){
+  const N=(id,name,x,y,c,extra={})=>({id,name,x,y,color:c,rx:R,ry:R,type:'',...extra});
+  const nodes=[N('q0','q_0',120,260,TC.root,{root:true,type:'espera raíz'}),N('q1','q_1',480,260,TC.obj,{type:'dentro de elementos'}),N('qf','q_f',840,260,TC.root,{leaf:true,type:'fin'})];
+  const m={};nodes.forEach(n=>m[n.id]=n);const E=(a,b,l)=>({from:m[a],to:m[b],label:l,color:m[a].color});
+  return{nodes,edges:[E('q0','q1','<x>, Z0 / x Z0'),E('q1','q1','<y>, x / y x  (AFD de x avanza)'),E('q1','q1','texto, x / x'),E('q1','q1','</y>, y / ε'),E('q1','qf','</x>, x / ε  (queda Z0)')]}}
+
+/* punto del borde de la elipse del nodo n en la dirección (dx,dy) */
+function ellPoint(n,dx,dy,pad){const l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,rx=n.rx+pad,ry=n.ry+pad;const t=1/Math.sqrt((ux/rx)**2+(uy/ry)**2);return[n.x+ux*t,n.y+uy*t]}
+
+function edgeGeom(a,b,idx,cnt,rev,t=.5){
+  if(a===b){const k=idx*26,x=a.x,y=a.y,sy=y-Math.sqrt(a.ry*a.ry-169);
+    return{d:`M${x-13},${sy} C${x-52},${y-a.ry-62-k} ${x+52},${y-a.ry-62-k} ${x+13},${sy}`,lx:x,ly:y-a.ry-48-k}}
+  const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L;
+  let s=(idx-(cnt-1)/2)*46+(rev===1?46:0);
+  if(rev===2)s=(ny>=0?1:-1)*(46+idx*26);
+  const cx=(a.x+b.x)/2+nx*2*s,cy=(a.y+b.y)/2+ny*2*s;
+  const p0=ellPoint(a,cx-a.x,cy-a.y,0),p1=ellPoint(b,cx-b.x,cy-b.y,4);
+  return{d:`M${p0[0]},${p0[1]} Q${cx},${cy} ${p1[0]},${p1[1]}`,lx:(1-t)**2*p0[0]+2*t*(1-t)*cx+t*t*p1[0],ly:(1-t)**2*p0[1]+2*t*(1-t)*cy+t*t*p1[1]}}
+
+function graphSvg(g,P){
+  const cnt={},seen={};
+  g.edges.forEach(e=>{const k=e.from.id+'>'+e.to.id;cnt[k]=(cnt[k]||0)+1});
+  const colors=new Set(g.edges.map(e=>e.color));
+  let s='<defs>'+[...colors].map(c=>`<marker id="ar${c.slice(1)}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path d="M0,0L10,5L0,10z" fill="${c}"/></marker>`).join('')+'</defs>';
+  let eds='',lbl='';
+  g.edges.forEach(e=>{const k=e.from.id+'>'+e.to.id,rk=e.to.id+'>'+e.from.id;const i=seen[k]=(seen[k]??-1)+1;
+    const rv=e.from!==e.to&&!!cnt[rk];let mode=rv?1:0;
+    if(rv&&e.from.lvl!==undefined)mode=(e.to.lvl<=e.from.lvl)?2:3;
+    const gm=edgeGeom(e.from,e.to,i,cnt[k],mode,e.t??.5);
+    eds+=`<g class="edge"><path class="line" d="${gm.d}" fill="none" stroke="${e.color}" stroke-width="2.2" stroke-opacity=".92" marker-end="url(#ar${e.color.slice(1)})"/></g>`;
+    const w=String(e.label).length*6.6+16;
+    lbl+=`<g><rect x="${gm.lx-w/2}" y="${gm.ly-10}" width="${w}" height="20" rx="10" fill="${P.card}" stroke="${e.color}" stroke-width="1.3"/><text x="${gm.lx}" y="${gm.ly+4}" text-anchor="middle" font-size="12" font-family="ui-monospace,Consolas,monospace" fill="${P.fg}">${esc(e.label)}</text></g>`});
+  s+=eds;
+  g.nodes.forEach(n=>{
+    const c=n.color;s+=`<g class="node" data-id="${esc(n.id)}">`;
+    if(n.pseudo){
+      s+=`<ellipse class="body" cx="${n.x}" cy="${n.y}" rx="${n.rx}" ry="${n.ry}" fill="${c}" fill-opacity=".14" stroke="${c}" stroke-width="2" stroke-dasharray="6 4"/><text x="${n.x}" y="${n.y+4}" text-anchor="middle" font-size="12" font-weight="700" fill="${P.fg}">${esc(n.name)}</text>`}
+    else{
+      if(n.root)s+=`<path d="M${n.x-R-50},${n.y} L${n.x-R-8},${n.y}" stroke="${P.fg}" stroke-width="2.4" fill="none"/><path d="M${n.x-R-10},${n.y-8} L${n.x-R-10},${n.y+8} L${n.x-R+2},${n.y} z" fill="${P.fg}"/>`;
+      s+=`<circle class="body" cx="${n.x}" cy="${n.y}" r="${R}" fill="${c}" fill-opacity=".16" stroke="${c}" stroke-width="2.6"/>`;
+      if(n.leaf)s+=`<circle cx="${n.x}" cy="${n.y}" r="${R-7}" fill="none" stroke="${c}" stroke-width="2"/>`;
+      s+=`<text x="${n.x}" y="${n.y+5}" text-anchor="middle" font-size="16" font-weight="800" fill="${P.fg}">${nameSvg(n.name)}</text>`;
+      if(n.type){const tw=n.type.length*6.6+18;s+=`<rect x="${n.x-tw/2}" y="${n.y+R+7}" width="${tw}" height="18" rx="9" fill="${c}"/><text x="${n.x}" y="${n.y+R+20}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${esc(n.type)}</text>`}}
+    s+='</g>'});
+  return s+lbl}
+
+function viewBox(g){
+  if(!g.nodes.length)return{x:0,y:0,w:600,h:300};
+  const xs=g.nodes.map(n=>n.x),ys=g.nodes.map(n=>n.y);
+  const x0=Math.min(...xs)-140,x1=Math.max(...xs)+140,y0=Math.min(...ys)-130,y1=Math.max(...ys)+130;
+  let w=Math.max(520,x1-x0),h=Math.max(320,y1-y0),cx=(x0+x1)/2,cy=(y0+y1)/2;
+  const sv=$('svg'),ar=(sv.clientWidth||1200)/(sv.clientHeight||520);
+  if(w/h<ar)w=h*ar;else h=w/ar;
+  return{x:cx-w/2,y:cy-h/2,w,h}}
+
+function renderGraph(){const svg=$('svg'),P=pal();
+  svg.innerHTML='<rect x="-9000" y="-9000" width="18000" height="18000" fill="transparent"/>'+graphSvg(G.cur,P);
+  const v=G.view;svg.setAttribute('viewBox',`${v.x} ${v.y} ${v.w} ${v.h}`)}
+function fit(){G.view=viewBox(G.cur);renderGraph()}
+function zoom(f,cx,cy){const v=G.view,px=cx??v.x+v.w/2,py=cy??v.y+v.h/2;G.view={x:px-(px-v.x)*f,y:py-(py-v.y)*f,w:v.w*f,h:v.h*f};renderGraph()}
+function relayout(){G.cur=(G.mode===0)?(G.auto?buildSchemaGraph(G.auto):{nodes:[],edges:[]}):(LANG==='xml'?buildControlGraphXML():buildControlGraph());fit()}
+function setView(m){G.mode=m;$('tab0').classList.toggle('on',m===0);$('tab1').classList.toggle('on',m===1);relayout();legend()}
+function legend(){const items=G.mode===0?(LANG==='xml'?[['object','elemento complejo'],['string','texto'],['integer','entero'],['number','decimal'],['boolean','booleano']]:[['object','objeto'],['array','arreglo'],['string','cadena'],['integer','entero'],['number','número'],['boolean','booleano'],['null','null'],['any','sin tipo']])
+ :(LANG==='xml'?[['obj','dentro de elementos'],['root','raíz / fin']]:[['obj','dentro de un objeto (q₁, q₂, q₄)'],['arr','arreglo recién abierto (q₅)'],['root','valor / fin (q₀, q₃, q_f)']]);
+ $('legend').innerHTML=items.map(([k,t])=>`<span><i class="dot" style="background:${TC[k]}"></i>${t}</span>`).join('')+
+ '<span>◎ doble anillo = '+(G.mode===0?'hoja (valor terminal)':'estado final')+'</span><span>▶ estado inicial</span><span>┄ elipse punteada = acción de pila</span>';
+ $('ghint').textContent=LANG==='xml'?(G.mode===0?'Cada estado es un tipo del XSD; las flechas son los elementos hijos permitidos. La pila guarda un elemento abierto por nivel.':'Control del PDA para XML: <x> apila x, </x> desapila solo si la cima es x; el orden de los hijos lo revisa un AFD por elemento.'):(G.mode===0?'Cada estado q es un nodo del esquema; la pila apila un marco por cada objeto o arreglo abierto.':'Autómata de pila de la Fase 4 (7 estados, reglas 1–16 del informe). Cada flecha dice: regla: lee, cima / queda en la cima. Use «Traza paso a paso» para verlo funcionar.')}
+
+/* interacción: arrastrar nodos, mover el fondo, zoom con la rueda */
+(function(){const svg=$('svg');let drag=null;
+ const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+ svg.addEventListener('pointerdown',e=>{const nd=e.target.closest('.node'),p=pt(e);
+   if(nd){const n=G.cur.nodes.find(x=>String(x.id)===nd.dataset.id);if(!n)return;drag={t:'n',n,dx:n.x-p.x,dy:n.y-p.y}}
+   else{drag={t:'p',sx:e.clientX,sy:e.clientY,v:{...G.view}};svg.classList.add('pan')}
+   svg.setPointerCapture(e.pointerId)});
+ svg.addEventListener('pointermove',e=>{if(!drag)return;
+   if(drag.t==='n'){const p=pt(e);drag.n.x=p.x+drag.dx;drag.n.y=p.y+drag.dy;renderGraph()}
+   else{const k=drag.v.w/svg.clientWidth;G.view={...drag.v,x:drag.v.x-(e.clientX-drag.sx)*k,y:drag.v.y-(e.clientY-drag.sy)*k};renderGraph()}});
+ const end=()=>{drag=null;svg.classList.remove('pan')};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+ svg.addEventListener('wheel',e=>{e.preventDefault();const p=pt(e);zoom(e.deltaY>0?1.12:0.89,p.x,p.y)},{passive:false})})();
+
+function exportSVG(){const v=G.view,P=pal();
+  const s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${v.x} ${v.y} ${v.w} ${v.h}" width="${Math.round(v.w)}" height="${Math.round(v.h)}" font-family="Inter,Segoe UI,sans-serif"><rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" fill="${P.code}"/>${graphSvg(G.cur,P)}</svg>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));a.download=G.mode===0?'automata_esquema.svg':'automata_control_dpda.svg';a.click();toast(' SVG descargado')}
+
+/* ---------- compilar ---------- */
+async function compile(){try{const r=await post('/api/compile',{schema:sch(),lang:LANG});G.auto=r.automaton;relayout();
+  const st=r.automaton.stats;
+  $('cls').innerHTML=`<div class="chips"><span class="chip">|Q| = ${st.Q_nodos} nodos</span><span class="chip">transiciones = ${st.transiciones_esquema}</span><span class="chip">|Γ| = ${st.Gamma}</span>${st.estados_AFD_contenido!=null?`<span class="chip">estados AFD de contenido = ${st.estados_AFD_contenido}</span>`:''}
+   <span class="chip">${r.needs_fallback?' requiere verificación diferida':' DPDA puro'}</span></div>
+   <div class="cls">${Object.entries(r.classes).map(([k,v])=>`<div class="cl ${esc(k[0])}"><h5>${esc(k)}</h5>${v.length?v.map(x=>'<code>'+esc(x)+'</code>').join(''):'<span style="color:var(--mut)">—</span>'}</div>`).join('')}</div>`
+   +(r.needs_fallback?'<div class="alert warn">Contiene palabras clave fuera del DPDA puro: se usa verificación diferida.</div>':'')+r.warnings.map(w=>'<div class="alert warn"> '+esc(w)+'</div>').join('');
+  toast(' Esquema compilado')}catch(e){show(e)}}
+
+/* ---------- resultados ---------- */
+const ST={valid:['','VÁLIDO','Cumple el esquema por completo (w = 0)'],invalid:['','INVÁLIDO','Bien formado, pero viola el esquema'],malformed:['','MALFORMADO','Rechazado: el documento está mal escrito (w = ∞)'],limit:['','LÍMITE EXCEDIDO','Se superó un límite de recursos']};
+function errs(p){return p.errors&&p.errors.length?`<h4 style="margin:14px 0 6px">Violaciones (${p.errors.length})</h4><div class="tw"><table><thead><tr><th>Byte</th><th>Ruta</th><th>Tipo</th><th>w</th><th>Detalle</th></tr></thead><tbody>`+p.errors.map(e=>`<tr><td class="mono">${e.pos!=null?esc(e.pos):''}</td><td class="mono">${esc(e.path)}</td><td><span class="k k-${esc(e.kind)}">${esc(e.kind)}</span></td><td><b>${esc(e.w)}</b></td><td>${esc(e.msg)}</td></tr>`).join('')+'</tbody></table></div>':''}
+function verdict(p){const s=ST[p.status]||['',String(p.status).toUpperCase(),''];
+  return `<div class="verdict v-${esc(p.status)}"><div class="ico">${s[0]}</div><div><h3>${s[1]} · w = ${p.status==='malformed'?'∞':esc(p.weight)}</h3><p>${s[2]}${p.error?' · '+esc(p.error):''}${p.fallback?' · (verificación diferida)':''}</p></div></div>`}
+function bars(t,pv,dv,unit,dec,na){const mx=Math.max(pv,dv||0)||1;
+  return `<div class="cmp"><h4>${t}</h4><div class="bar"><span>PDA</span><div><i class="pda" style="width:${pv/mx*100}%"></i></div><em>${pv.toFixed(dec)} ${unit}</em></div>`+
+  (dv!=null?`<div class="bar"><span>DOM</span><div><i class="dom" style="width:${dv/mx*100}%"></i></div><em>${dv.toFixed(dec)} ${unit}</em></div>`:`<div class="bar"><span>DOM</span><div style="color:var(--mut)">${na||'no disponible (instala jsonschema / lxml)'}</div><em>—</em></div>`)+'</div>'}
+async function trace(){try{const r=await post('/api/trace',{lang:LANG,schema:sch(),payload:$('payload').value});
+  const card=$('traceCard');card.style.display='';
+  const st=ST[r.status]||['',String(r.status).toUpperCase(),''];
+  $('trlbl').textContent=LANG==='xml'?'Fase 4 · reglas 1–5 del autómata XML (q₀, q₁, q_f); entre paréntesis, el estado del AFD de los hijos':'Fase 4 · reglas 1–16 de la tabla δ del informe (q₀…q₅, q_f); pila con Z₀, O y A';
+  const head=`<div class="verdict v-${esc(r.status)}" style="margin-bottom:10px"><div><h3>${st[1]}${r.status==='malformed'?' · w = ∞':(r.weight!=null?' · w = '+esc(r.weight):'')}</h3><p>${r.error?esc(r.error):(r.status==='valid'?'Llegó a q_f con la pila en Z₀ y sin errores':'Llegó a q_f, pero con errores del esquema')}${r.truncated?' · (se muestran los primeros 400 pasos)':''}</p></div></div>`;
+  const rows=r.steps.map(x=>`<tr${x.w==='∞'?' style="background:rgba(239,68,68,.12)"':(x.nota?' style="background:rgba(245,158,11,.12)"':'')}><td>${x.paso}</td><td class="mono">${esc(x.estado)}</td><td class="mono">${esc(x.token)}</td><td class="mono">${esc(x.regla)}</td><td class="mono">${esc(x.nuevo)}</td><td class="mono">${esc(x.pila)}</td><td><b>${esc(x.w)}</b></td><td>${esc(x.nota)}</td></tr>`).join('');
+  $('tr').innerHTML=head+`<div class="tw" style="max-height:460px;overflow:auto"><table><thead><tr><th>Paso</th><th>Estado</th><th>Lee</th><th>Regla</th><th>Pasa a</th><th>Pila (cima a la izquierda)</th><th>w</th><th>Qué pasó</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  card.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){show(e)}}
+async function validate(){try{const r=await post('/api/validate',{lang:LANG,schema:sch(),payload:$('payload').value,max_depth:+$('md').value,fail_fast:$('ff').checked});const p=r.pda,d=r.dom;
+  $('res').innerHTML=verdict(p)+`<div class="metrics">
+   <div class="m"><span>Tiempo</span><b>${(p.seconds*1e3).toFixed(3)}</b> <small>ms</small></div>
+   <div class="m"><span>Memoria pico</span><b>${p.peak_kb.toFixed(1)}</b> <small>KB</small></div>
+   <div class="m"><span>Rendimiento</span><b>${p.mb_s.toFixed(2)}</b> <small>MB/s</small></div>
+   <div class="m"><span>ns / byte</span><b>${p.ns_per_byte.toFixed(0)}</b></div>
+   <div class="m"><span>Bytes · tokens</span><b>${p.bytes}</b> <small>· ${p.tokens}</small></div>
+   <div class="m"><span>Pico de pila</span><b>${p.peak_stack}</b> <small>marcos</small></div></div>`
+   +`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">${bars('Tiempo (ms)',p.seconds*1e3,d?d.seconds*1e3:null,'ms',3)}${bars('Memoria pico (KB)',p.peak_kb,d&&d.peak_kb!=null?d.peak_kb:null,'KB',1,d?'lxml usa memoria en C: tracemalloc no la puede medir':null)}</div>`+errs(p)}catch(e){show(e)}}
+
+function stackViz(n){const k=Math.min(n,64);$('stack').innerHTML=Array.from({length:k},(_,i)=>`<b style="height:${30+70*(i+1)/Math.max(k,8)}%"></b>`).join('')}
+function live(){let s;try{s=sch()}catch(e){return show(e)}const ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/ws/validate');
+ ws.onopen=()=>ws.send(JSON.stringify({lang:LANG,schema:s,payload:$('payload').value,chunk:16,delay_ms:40,max_depth:+$('md').value}));
+ ws.onerror=()=>show('No se pudo abrir el WebSocket');
+ ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.type=='progress'){$('bar').max=d.total;$('bar').value=d.pos;$('liveinfo').textContent=`byte ${d.pos}/${d.total} · pila=${d.depth} · w=${d.weight}`;stackViz(d.depth)}
+  else if(d.type=='done'){$('res').innerHTML=verdict(d)+errs(d)}else show(d.detail)}}
+
+/* ---------- suite ---------- */
+const CAT={'válido':'#267c8a','inválido':'#172b3a','malformado':'#267c8a','bombeo':'#267c8a','extremo':'#267c8a','usuario':'#267c8a'};
+async function runAll(){try{const r=await post('/api/cases/run',{});const ok=r.filter(x=>x.ok).length;
+  $('sumchip').innerHTML=`<span class="badge ${ok===r.length?'b-valid':'b-invalid'}">${ok===r.length?'':''} ${ok}/${r.length} casos correctos</span>`;
+  $('suite').innerHTML='<div class="tw"><table><thead><tr><th>Caso</th><th>Lenguaje</th><th>Categoría</th><th>Esperado</th><th>Obtenido</th><th></th><th>PDA ms / KB</th><th>DOM ms / KB</th></tr></thead><tbody>'+r.map(x=>{const c=CAT[x.category]||'#6366f1';
+   return `<tr><td><b>${esc(x.name)}</b></td><td class="mono">${esc((x.lang||'json').toUpperCase())}</td><td><span class="badge" style="background:${c}22;color:${c}">${esc(x.category)}</span></td><td><span class="badge b-${esc(x.expected)}">${esc(x.expected)}</span></td><td><span class="badge b-${esc(x.got)}">${esc(x.got)}</span></td>
+   <td style="font-size:17px">${x.ok?'':''}</td><td class="mono">${x.pda_ms!=null?x.pda_ms.toFixed(2)+' / '+x.pda_kb.toFixed(0):'—'}</td><td class="mono">${x.dom_ms!=null?x.dom_ms.toFixed(2)+' / '+(x.dom_kb!=null?x.dom_kb.toFixed(0):'n/m'):'—'}</td></tr>`}).join('')+'</tbody></table></div>'}catch(e){show(e)}}
+async function saveCase(){try{const name=prompt('Nombre del caso');if(!name)return;const expected=prompt('Resultado esperado (valid/invalid/malformed/limit)','valid');await post('/api/cases',{name,category:'usuario',lang:LANG,schema:sch(),payload:$('payload').value,expected});await init();toast(' Caso guardado')}catch(e){show(e)}}
+
+legend();renderGraph();
+init().then(compile).catch(e=>show(e));
+</script>
+</body>
+</html>

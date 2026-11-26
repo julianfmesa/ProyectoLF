@@ -1,0 +1,5 @@
+fastapi
+uvicorn[standard]
+jsonschema
+pymongo>=4.6   # MongoDB Atlas (incluye dnspython para las URI mongodb+srv://)
+lxml      # opcional: línea base DOM + XSD para comparar la parte XML

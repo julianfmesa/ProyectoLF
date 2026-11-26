@@ -1,0 +1,8 @@
+<nodo>
+  <valor>1</valor>
+  <hijo>
+    <valor>2</valor>
+    <hijo><valor>3</valor></hijo>
+  </hijo>
+  <hijo><valor>4</valor></hijo>
+</nodo>
