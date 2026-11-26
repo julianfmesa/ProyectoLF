@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Validador JSON / XML con PDA ponderado (Python + frontend web)
 
 ## Ejecutar la aplicación
@@ -88,3 +89,6 @@ La segunda prueba compila y ejecuta el C generado si encuentra `gcc`. La generac
 ## Alcance de la generación
 
 La fase 5 genera código para tipos, `enum`, `const`, límites numéricos, longitud de cadenas, cantidad de elementos, propiedades, `required`, `additionalProperties`, `items` y referencias locales en Rust. No todas las palabras clave de JSON Schema están implementadas en el código nativo; las reglas complejas deben identificarse como pendientes o continuar mediante la verificación diferida del backend original. La parte XML valida contra un subconjunto de XSD (ver la sección "Parte XML").
+=======
+# ProyectoLF
+>>>>>>> 5a3843b2c911de1c5da4ba5fa977dc00ebd78fd1
